@@ -125,3 +125,41 @@ def test_live_prices_partial_and_unavailable() -> None:
 
     with pytest.raises(ValueError, match="two verified"):
         price_report(WrongModel())
+
+
+def test_timeout_retry_and_listing_diagnostics() -> None:
+    from competitive_intelligence.fetching import FetchTimeoutError
+    from competitive_intelligence.price_alert import price_report
+
+    class LocalResponse(Shop):
+        def fetch(self, request: FetchRequest) -> FetchResult:
+            self.calls.append(request.url)
+            assert request.timeout_seconds == 20
+            if "bestbuy.com" in request.url:
+                raise FetchTimeoutError("timeout")
+            html = "<title>Robot or Human?</title>" if "walmart.com" in request.url else "<html/>"
+            return FetchResult(request.url, request.url, 200, html, FetchMethod.DIRECT_HTTP)
+
+    source = LocalResponse()
+    with pytest.raises(ValueError, match="two verified") as error:
+        price_report(source)
+    assert "missing: product_name, final_price, stock_status" in str(error.value)
+    assert "possible human verification" in str(error.value)
+    assert "timed out twice" in str(error.value)
+    assert len(source.calls) == 4
+
+
+def test_one_timeout_recovers() -> None:
+    from competitive_intelligence.fetching import FetchTimeoutError
+    from competitive_intelligence.price_alert import price_report
+
+    class SlowShop(Shop):
+        def fetch(self, request: FetchRequest) -> FetchResult:
+            if not self.calls:
+                self.calls.append(request.url)
+                raise FetchTimeoutError("timeout")
+            return super().fetch(request)
+
+    source = SlowShop()
+    assert len(price_report(source)["prices"]) == 3
+    assert len(source.calls) == 4

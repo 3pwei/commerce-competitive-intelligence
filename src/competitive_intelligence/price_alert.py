@@ -11,10 +11,32 @@ from competitive_intelligence.fetching import (
     DirectHttpFetcher,
     FetchError,
     FetchRequest,
+    FetchResult,
+    FetchTimeoutError,
     PageFetcher,
 )
 from competitive_intelligence.live import LIVE_CONFIG, check_listing, pages
-from competitive_intelligence.parsing import ParserRegistry, ProductObservation
+from competitive_intelligence.parsing import (
+    ObservationConversionError,
+    ParserRegistry,
+    ProductObservation,
+    UnsupportedRetailerError,
+)
+
+
+def fetch_listing(fetcher: PageFetcher, url: str) -> FetchResult:
+    request = FetchRequest(url=url, timeout_seconds=20, max_response_bytes=8_000_000)
+    try:
+        return fetcher.fetch(request)
+    except FetchTimeoutError:
+        try:
+            return fetcher.fetch(request)
+        except FetchTimeoutError as exc:
+            raise FetchTimeoutError("page fetch timed out twice (20s socket timeout)") from exc
+
+
+class ListingError(ValueError):
+    """Only fixed diagnostics may be displayed in workflow errors."""
 
 
 def price_report(fetcher: PageFetcher, config: Path = LIVE_CONFIG) -> dict[str, object]:
@@ -29,16 +51,39 @@ def price_report(fetcher: PageFetcher, config: Path = LIVE_CONFIG) -> dict[str, 
             continue
         for vendor, url in product.urls.model_dump(mode="json").items():
             try:
-                result = fetcher.fetch(FetchRequest(url=url, max_response_bytes=8_000_000))
+                result = fetch_listing(fetcher, url)
                 if result.status_code != 200:
-                    raise ValueError("Unexpected HTTP response")
+                    raise ListingError(f"HTTP status {result.status_code}")
                 item = registry.get(Vendor(vendor)).parse(
                     result, product_id=product.product_id, observed_at=now
                 )
-                check_listing(product, item)
+                try:
+                    check_listing(product, item)
+                except ObservationConversionError as exc:
+                    page = result.html.lower()
+                    if any(
+                        marker in page
+                        for marker in (
+                            "enter the characters you see below",
+                            "verify you are human",
+                            "robot or human?",
+                            "press and hold to confirm",
+                        )
+                    ):
+                        raise ListingError("possible human verification page") from exc
+                    raise ListingError(str(exc)) from exc
+                except ValueError as exc:
+                    if not item.final_price:
+                        raise ListingError("invalid price") from exc
+                    raise ListingError("model or color mismatch") from exc
                 rows.append(item)
             except (FetchError, ValueError) as exc:
-                reason = str(exc) if isinstance(exc, FetchError) else "unverified listing"
+                if isinstance(exc, (FetchError, ListingError)):
+                    reason = str(exc)
+                elif isinstance(exc, UnsupportedRetailerError):
+                    reason = "unexpected retailer or redirect"
+                else:
+                    reason = "invalid listing data"
                 failures.append(f"{product.product_id} / {vendor}: {reason}")
     if not rows or any(
         sum(r.product_id == p.product_id for r in rows) < 2 for p in catalog.products if p.enabled
