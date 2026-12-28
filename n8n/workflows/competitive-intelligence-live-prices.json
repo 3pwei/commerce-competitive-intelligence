@@ -30,6 +30,12 @@
               "value": false
             },
             {
+              "id": "allowPartialEmail",
+              "name": "allowPartialEmail",
+              "type": "boolean",
+              "value": false
+            },
+            {
               "id": "recipient",
               "name": "recipient",
               "type": "string",
@@ -65,7 +71,7 @@
       "name": "Review Price Report",
       "type": "n8n-nodes-base.code",
       "parameters": {
-        "jsCode": "const report=JSON.parse($json.stdout);\nconst options=$('Select Demo Options').first().json;\nif(report.mode!=='live-prices'||!Array.isArray(report.prices)||report.prices.length<1) throw new Error('Insufficient prices');\nconst maySendEmail=report.status==='comparison' && report.prices.length>=2 && options.dryRun===false && options.sendEmail===true;\nif(maySendEmail && !/^[^@,;\\s]+@[^@,;\\s]+[.][^@,;\\s]+$/.test(options.recipient)) throw new Error('Enter one recipient');\nreturn [{json:{...report,options,maySendEmail}}];"
+        "jsCode": "const report=JSON.parse($json.stdout);\nconst options=$('Select Demo Options').first().json;\nif(report.mode!=='live-prices'||!Array.isArray(report.prices)||report.prices.length<1) throw new Error('Insufficient prices');\nconst requested=options.dryRun===false && options.sendEmail===true;\nconst eligible=(report.status==='comparison' && report.prices.length>=2) || (report.status==='partial' && options.allowPartialEmail===true);\nconst maySendEmail=requested && eligible;\nif(maySendEmail && (typeof options.recipient!==\"string\" || !/^[^@,;\\s]+@[^@,;\\s]+[.][^@,;\\s]+$/.test(options.recipient))) throw new Error('Enter one recipient');\nreturn [{json:{...report,options,maySendEmail,deliveryStatus:maySendEmail?\"ready\":requested?\"blocked\":\"preview\"}}];"
       },
       "typeVersion": 2,
       "id": "preview-live",
@@ -127,7 +133,7 @@
       "typeVersion": 2,
       "id": "summary-live",
       "parameters": {
-        "jsCode": "const report=$('Review Price Report').first().json;\nreturn [{json:{...report,emailSent:report.maySendEmail && !!$json.id}}];"
+        "jsCode": "const report=$('Review Price Report').first().json;\nif(report.maySendEmail && !$json.id) throw new Error('Gmail returned no message ID. Check Sent before retrying.');\nreturn [{json:{...report,emailSent:report.maySendEmail,deliveryStatus:report.maySendEmail?'accepted':report.deliveryStatus,gmailMessageId:report.maySendEmail?$json.id:null}}];"
       },
       "position": [
         1470,

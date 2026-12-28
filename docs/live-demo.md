@@ -13,8 +13,8 @@ docker compose restart n8n
 ```
 
 1. 開啟 [本機 n8n](http://localhost:5678)，進入 Live Prices — Manual Gmail Demo。先保持 dryRun=true、sendEmail=false，按 Execute Workflow。
-2. 在 Price Summary 檢查 prices、unavailable、email_content.html 與 emailSent=false。每項商品至少有兩家有效報價時為 comparison。只有單站報價或部分商品不足兩站時為 partial，僅預覽、不寄送。全無有效價格時流程中止並逐站說明原因。無法取得的價格不會以 fixture 代替。
-3. 確認 status=comparison 後，要寄測試信時，在 Optional Gmail Send 選擇自己的 Gmail OAuth2 credential。於 Select Demo Options 設 recipient 為自己的信箱、sendEmail=true、dryRun=false。再次手動執行會重新抓取並寄出一封信。檢查 Gmail 節點回傳的訊息 ID 和收件匣，展示後恢復 dryRun=true。
+2. 在 Price Summary 檢查 prices、unavailable、email_content.html 與 emailSent=false。每項商品至少有兩家有效報價時為 comparison。只有單站報價或部分商品不足兩站時為 partial，預設僅預覽，另開 allowPartialEmail 才能寄送。全無有效價格時流程中止並逐站說明原因。無法取得的價格不會以 fixture 代替。
+3. 要寄測試信時，在 Optional Gmail Send 選擇自己的 Gmail OAuth2 credential。於 Select Demo Options 設 recipient 為自己的信箱、sendEmail=true、dryRun=false。如需允許 partial 報告寄送，另外設 allowPartialEmail=true。再次執行會重新抓取，沒有有效價格時不寄送。檢查 Gmail 節點回傳的訊息 ID 和收件匣，deliveryStatus=accepted 且有 gmailMessageId 代表 Gmail 已接受，請另外確認收件匣。展示後恢復 dryRun=true、sendEmail=false、allowPartialEmail=false。
 4. 重新執行會再次寄信。請勿提交帶有憑證或收件人的工作流程匯出檔。
 
 也可在已安裝專案的 Python 3.12 環境執行 `python -m competitive_intelligence.price_alert`，只輸出 JSON。商品頁、比對字串及示範自有價格由 [products.live.json](../config/products.live.json) 控制。頁面價格受地區、賣家、時間與快取影響，不代表結帳價。遇到拒絕存取、驗證頁或缺少價格時請檢查來源，不要繞過網站限制。

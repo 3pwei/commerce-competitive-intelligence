@@ -152,14 +152,14 @@ def price_report(
     body = [
         '<div style="font-family:Arial;color:#18344a;max-width:650px;margin:auto">',
         f"<h2>{heading}</h2>",
-        f"<p>{now:%Y-%m-%d %H:%M UTC} · USD · Price and stock only</p>",
+        f"<p>{now:%Y-%m-%d %H:%M UTC} · Currency unverified · Check source before comparing</p>",
     ]
     for row in rows:
         stock = row.stock_status.value.replace("_", " ")
         body.append(
             f'<p style="background:#eef;padding:8px"><b>{escape(row.product_name or "")}</b><br>'
             f'<a href="{escape(row.source_url)}">{row.vendor.value}</a> · '
-            f"<strong>USD {row.final_price}</strong> · {stock}</p>"
+            f"<strong>{row.final_price}</strong> · {stock}</p>"
         )
     for stock_item in inventory:
         body.append(
@@ -171,6 +171,7 @@ def price_report(
             "<h3>Unavailable listings</h3>" + "".join(f"<p>{escape(f)}</p>" for f in failures)
         )
     body.append("<p>Check seller, variant and shipping before purchase.</p></div>")
+    noun = "listing" if len(rows) == 1 else "listings"
     return {
         "mode": "live-prices",
         "captured_at": now.isoformat(),
@@ -181,7 +182,7 @@ def price_report(
         "unavailable": failures,
         "prices": [r.model_dump(mode="json") for r in rows],
         "email_content": {
-            "subject": f"[Live {status}] {len(rows)} listings · {len(failures)} unavailable",
+            "subject": f"[Live {status}] {len(rows)} {noun} · {len(failures)} unavailable",
             "html": "".join(body),
         },
     }

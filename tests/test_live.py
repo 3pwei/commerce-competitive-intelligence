@@ -183,6 +183,9 @@ def test_partial_amazon_keeps_price_without_stock() -> None:
     assert report["status"] == "partial"
     assert report["prices"][0]["stock_status"] == "unknown"
     assert report["price_counts"] == {"sony-wh-1000xm5-black": 1}
+    assert "Currency unverified" in report["email_content"]["html"]
+    assert "USD" not in report["email_content"]["html"]
+    assert "1 listing ·" in report["email_content"]["subject"]
     assert "Partial price report" in report["email_content"]["html"]
     assert [item["status"] for item in report["diagnostics"]] == [
         "price_only",
