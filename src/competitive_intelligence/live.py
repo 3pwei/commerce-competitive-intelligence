@@ -61,8 +61,14 @@ def live_reviews(catalog: ProductCatalog, root: Path) -> AmazonReviewCollector:
 
 def check_listing(product: ProductConfig, item: ProductObservation) -> None:
     item.to_price_row("live-check")
+    check_identity(product, item)
     if not item.final_price:
         raise ValueError("Missing price")
+
+
+def check_identity(product: ProductConfig, item: ProductObservation) -> None:
+    if not item.product_name:
+        raise ValueError("missing product name")
 
     def key(value: str) -> str:
         return re.sub("[^a-z0-9]", "", value.lower())

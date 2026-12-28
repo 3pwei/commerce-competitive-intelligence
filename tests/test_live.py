@@ -123,7 +123,7 @@ def test_live_prices_partial_and_unavailable() -> None:
                 FetchMethod.DIRECT_HTTP,
             )
 
-    with pytest.raises(ValueError, match="two verified"):
+    with pytest.raises(ValueError, match="No verified prices"):
         price_report(WrongModel())
 
 
@@ -141,7 +141,7 @@ def test_timeout_retry_and_listing_diagnostics() -> None:
             return FetchResult(request.url, request.url, 200, html, FetchMethod.DIRECT_HTTP)
 
     source = LocalResponse()
-    with pytest.raises(ValueError, match="two verified") as error:
+    with pytest.raises(ValueError, match="No verified prices") as error:
         price_report(source)
     assert "missing: product_name, final_price, stock_status" in str(error.value)
     assert "possible human verification" in str(error.value)
@@ -163,3 +163,51 @@ def test_one_timeout_recovers() -> None:
     source = SlowShop()
     assert len(price_report(source)["prices"]) == 3
     assert len(source.calls) == 4
+
+
+def test_partial_amazon_keeps_price_without_stock() -> None:
+    from competitive_intelligence.fetching import FetchTimeoutError
+    from competitive_intelligence.price_alert import price_report
+
+    class LocalShop(Shop):
+        def fetch(self, request: FetchRequest) -> FetchResult:
+            if "bestbuy.com" in request.url:
+                raise FetchTimeoutError("timeout")
+            html = PAGE.replace("InStock", "Unknown")
+            if "walmart.com" in request.url:
+                html = "<title>Robot or Human?</title>"
+            return FetchResult(request.url, request.url, 200, html, FetchMethod.DIRECT_HTTP)
+
+    browser = Shop()
+    report = price_report(LocalShop(), browser=browser)
+    assert report["status"] == "partial"
+    assert report["prices"][0]["stock_status"] == "unknown"
+    assert report["price_counts"] == {"sony-wh-1000xm5-black": 1}
+    assert "Partial price report" in report["email_content"]["html"]
+    assert [item["status"] for item in report["diagnostics"]] == [
+        "price_only",
+        "unavailable",
+        "unavailable",
+    ]
+    assert not browser.calls
+
+
+def test_browser_only_for_missing_evidence_and_stock_only_excluded() -> None:
+    from competitive_intelligence.price_alert import price_report
+
+    class DynamicShop(Shop):
+        def fetch(self, request: FetchRequest) -> FetchResult:
+            if "bestbuy.com" in request.url:
+                return super().fetch(request)
+            html = (
+                PAGE.replace('"price":"275.99",', "") if "amazon.com" in request.url else "<html/>"
+            )
+            return FetchResult(request.url, request.url, 200, html, FetchMethod.DIRECT_HTTP)
+
+    browser = Shop()
+    report = price_report(DynamicShop(), browser=browser)
+    assert len(browser.calls) == 1 and "walmart.com" in browser.calls[0]
+    assert report["status"] == "comparison"
+    assert len(report["prices"]) == 2
+    assert report["stock_only"][0]["vendor"] == "amazon"
+    assert report["diagnostics"][1]["method"] == "browser"

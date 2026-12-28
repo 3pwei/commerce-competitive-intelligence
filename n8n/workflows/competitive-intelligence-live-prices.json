@@ -65,7 +65,7 @@
       "name": "Review Price Report",
       "type": "n8n-nodes-base.code",
       "parameters": {
-        "jsCode": "const report=JSON.parse($json.stdout);\nconst options=$('Select Demo Options').first().json;\nif(report.mode!=='live-prices'||report.prices.length<2) throw new Error('Insufficient prices');\nconst maySendEmail=options.dryRun===false && options.sendEmail===true;\nif(maySendEmail && !/^[^@,;\\s]+@[^@,;\\s]+[.][^@,;\\s]+$/.test(options.recipient)) throw new Error('Enter one recipient');\nreturn [{json:{...report,options,maySendEmail}}];"
+        "jsCode": "const report=JSON.parse($json.stdout);\nconst options=$('Select Demo Options').first().json;\nif(report.mode!=='live-prices'||!Array.isArray(report.prices)||report.prices.length<1) throw new Error('Insufficient prices');\nconst maySendEmail=report.status==='comparison' && report.prices.length>=2 && options.dryRun===false && options.sendEmail===true;\nif(maySendEmail && !/^[^@,;\\s]+@[^@,;\\s]+[.][^@,;\\s]+$/.test(options.recipient)) throw new Error('Enter one recipient');\nreturn [{json:{...report,options,maySendEmail}}];"
       },
       "typeVersion": 2,
       "id": "preview-live",
