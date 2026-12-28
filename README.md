@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/3pwei/commerce-competitive-intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/3pwei/commerce-competitive-intelligence/actions/workflows/ci.yml)
 
+[Live Demo 操作指南](docs/live-demo.md) · 即時比價、Gmail 預覽和完整分析設定
+
 ## Overview
 
 Commerce Competitive Intelligence 是可公開重現的電商競品情報 Demo。它用 Python 將三項示範商品在 Amazon、Walmart 與 Best Buy 的價格、庫存及評論轉成六張 Google Sheets 相容資料集，再由確定性規則辨識事件、由可替換的 LLM Adapter 產生有證據的營運建議。n8n 只負責人工觸發與選用的 Sheets／Email 交付。

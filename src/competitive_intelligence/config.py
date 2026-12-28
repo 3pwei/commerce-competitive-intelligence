@@ -49,6 +49,7 @@ class ProductConfig(BaseModel):
     own_price: Annotated[Decimal, Field(ge=0)]
     urls: RetailerUrls
     enabled: bool
+    listing_terms: list[str] = Field(default_factory=list)
 
 
 class ProductCatalog(BaseModel):

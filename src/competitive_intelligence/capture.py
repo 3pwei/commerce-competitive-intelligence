@@ -78,12 +78,26 @@ class CaptureFailure(BaseModel):
 def sanitize_html(html: str) -> str:
     """Retain parsing evidence while removing active and unrelated page content."""
     soup = BeautifulSoup(html, "html.parser")
-    for node in soup(["script", "style", "noscript", "iframe", "form", "img", "video"]):
+    # Remove children first: decompose() clears all descendant attributes.
+    for node in reversed(soup(["script", "style", "noscript", "iframe", "form", "img", "video"])):
         if node.name == "script" and node.get("type") == "application/ld+json":
             continue
         node.decompose()
     for node in soup.find_all(True):
-        allowed = {"id", "class", "itemprop", "content", "property", "name", "aria-label"}
+        allowed = {
+            "data-hook",
+            "data-testid",
+            "id",
+            "class",
+            "itemprop",
+            "content",
+            "property",
+            "name",
+            "aria-label",
+        }
+        if node.name == "script":
+            node.attrs = {"type": "application/ld+json"}
+            continue
         node.attrs = {key: value for key, value in node.attrs.items() if key in allowed}
     return str(soup)
 

@@ -1,0 +1,17 @@
+{
+  "version": "1.0.0",
+  "products": [
+    {
+      "product_id": "sony-wh-1000xm5-black",
+      "product_name": "Sony WH-1000XM5 (Black)",
+      "own_price": "328.00",
+      "urls": {
+        "amazon": "https://www.amazon.com/dp/B09XS7JWHH",
+        "walmart": "https://www.walmart.com/ip/386006068",
+        "bestbuy": "https://www.bestbuy.com/product/sony-wh-1000xm5-wireless-noise-cancelling-over-the-ear-headphones-black/6505727"
+      },
+      "enabled": true,
+      "listing_terms": ["WH-1000XM5","Black"]
+    }
+  ]
+}

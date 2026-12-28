@@ -20,6 +20,9 @@ services:
       NODES_EXCLUDE: '["n8n-nodes-base.localFileTrigger"]'
       TZ: "Asia/Taipei"
       GENERIC_TIMEZONE: "Asia/Taipei"
+    env_file:
+      - path: .env.live
+        required: false
     volumes:
       - n8n_data:/home/node/.n8n
       - ./output/n8n:/demo-output

@@ -20,6 +20,7 @@ Repository = "https://github.com/3pwei/commerce-competitive-intelligence"
 Documentation = "https://github.com/3pwei/commerce-competitive-intelligence#readme"
 
 [project.optional-dependencies]
+browser = ["playwright>=1.50,<2"]
 dev = [
   "mypy>=1.11,<3",
   "pip-audit>=2.7,<3",

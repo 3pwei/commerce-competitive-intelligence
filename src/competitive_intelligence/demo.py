@@ -12,10 +12,11 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from competitive_intelligence.capture import capture_live, replay
+from competitive_intelligence.capture import replay
 from competitive_intelligence.comment_output import transform_comment_output
 from competitive_intelligence.config import load_product_catalog
 from competitive_intelligence.contracts import SHEET_MODELS, SheetRow, sheet_headers
+from competitive_intelligence.live import LIVE_CONFIG, collect_pages, live_reviews, parse_pages
 from competitive_intelligence.pipeline import run_pipeline
 from competitive_intelligence.recommendations import (
     MockRecommendationProvider,
@@ -193,7 +194,7 @@ def run_demo(
     *,
     mode: Mode = "fixture",
     provider: ProviderName = "mock",
-    product_config: Path = Path("config/products.example.json"),
+    product_config: Path | None = None,
     product_fixtures: Path = Path("fixtures/product-pages/manifest.json"),
     review_fixtures: Path = Path("fixtures/reviews/manifest.json"),
     rules: Path = Path("config/business-rules.v1.json"),
@@ -201,16 +202,23 @@ def run_demo(
     sheet_url: str = "",
 ) -> DemoBundle:
     """Execute all Python business stages and return one validated bundle."""
-    catalog = load_product_catalog(product_config)
+    catalog = load_product_catalog(
+        product_config or (LIVE_CONFIG if mode == "live" else Path("config/products.example.json"))
+    )
     if mode == "fixture":
         observations = replay(product_fixtures)
     else:
-        observations, failures = capture_live(catalog, live_output)
-        if failures:
-            raise RuntimeError(f"live capture failed for {len(failures)} listing(s)")
+        collect_pages(catalog, live_output)
+        observations = parse_pages(catalog, live_output)
     pipeline = run_pipeline(observations, catalog)
     llm = MockLLMProvider() if provider == "mock" else ConfiguredLLMProvider()
-    analyses = run_review_analysis(catalog, FixtureReviewSource(review_fixtures), llm)
+    analyses = run_review_analysis(
+        catalog,
+        FixtureReviewSource(review_fixtures)
+        if mode == "fixture"
+        else live_reviews(catalog, live_output),
+        llm,
+    )
     comments = transform_comment_output(analyses, catalog, seqn=pipeline.summary.seqn)
     trends = analyze_trends(
         pipeline.tgt,
@@ -268,6 +276,7 @@ def run_demo(
             sheet_url,
         ),
     )
+    bundle.email_content.subject = f"[{mode}/{provider}] {bundle.email_content.subject}"
     validate_bundle(bundle)
     return bundle
 

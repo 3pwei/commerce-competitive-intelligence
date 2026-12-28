@@ -14,3 +14,4 @@ fixtures/live
 *.sqlite
 *.db
 
+.env*

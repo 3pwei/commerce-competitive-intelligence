@@ -11,7 +11,7 @@
       "position": [-1000, 0]
     },
     {
-      "parameters": {"command": "cd /opt/competitive-intelligence && python3 -m competitive_intelligence n8n-stage collect-product-pages --output-dir /demo-output"},
+      "parameters": {"command": "=cd /opt/competitive-intelligence && python3 -m competitive_intelligence n8n-stage collect-product-pages --mode {{ $('When Executed by Another Workflow').first().json.fixtureMode === false ? 'live' : 'fixture' }} --provider {{ $('When Executed by Another Workflow').first().json.mockLlm === false ? 'configured' : 'mock' }} --output-dir {{ $('When Executed by Another Workflow').first().json.fixtureMode === false || $('When Executed by Another Workflow').first().json.mockLlm === false ? '/demo-output/runs/' + Number($execution.id) : '/demo-output' }}"},
       "id": "collect-product-pages",
       "name": "Collect / Replay Product Pages",
       "type": "n8n-nodes-base.executeCommand",
@@ -19,7 +19,7 @@
       "position": [-780, 0]
     },
     {
-      "parameters": {"command": "cd /opt/competitive-intelligence && python3 -m competitive_intelligence n8n-stage parse-retailer-html --output-dir /demo-output"},
+      "parameters": {"command": "=cd /opt/competitive-intelligence && python3 -m competitive_intelligence n8n-stage parse-retailer-html --mode {{ $('When Executed by Another Workflow').first().json.fixtureMode === false ? 'live' : 'fixture' }} --provider {{ $('When Executed by Another Workflow').first().json.mockLlm === false ? 'configured' : 'mock' }} --output-dir {{ $('When Executed by Another Workflow').first().json.fixtureMode === false || $('When Executed by Another Workflow').first().json.mockLlm === false ? '/demo-output/runs/' + Number($execution.id) : '/demo-output' }}"},
       "id": "parse-retailer-html",
       "name": "Parse Retailer HTML",
       "type": "n8n-nodes-base.executeCommand",
@@ -27,7 +27,7 @@
       "position": [-560, 0]
     },
     {
-      "parameters": {"command": "cd /opt/competitive-intelligence && python3 -m competitive_intelligence n8n-stage build-data-layers --output-dir /demo-output"},
+      "parameters": {"command": "=cd /opt/competitive-intelligence && python3 -m competitive_intelligence n8n-stage build-data-layers --mode {{ $('When Executed by Another Workflow').first().json.fixtureMode === false ? 'live' : 'fixture' }} --provider {{ $('When Executed by Another Workflow').first().json.mockLlm === false ? 'configured' : 'mock' }} --output-dir {{ $('When Executed by Another Workflow').first().json.fixtureMode === false || $('When Executed by Another Workflow').first().json.mockLlm === false ? '/demo-output/runs/' + Number($execution.id) : '/demo-output' }}"},
       "id": "build-data-layers",
       "name": "Build STG / ODS / TGT",
       "type": "n8n-nodes-base.executeCommand",
@@ -35,7 +35,7 @@
       "position": [-340, 0]
     },
     {
-      "parameters": {"command": "cd /opt/competitive-intelligence && python3 -m competitive_intelligence n8n-stage collect-reviews --output-dir /demo-output"},
+      "parameters": {"command": "=cd /opt/competitive-intelligence && python3 -m competitive_intelligence n8n-stage collect-reviews --mode {{ $('When Executed by Another Workflow').first().json.fixtureMode === false ? 'live' : 'fixture' }} --provider {{ $('When Executed by Another Workflow').first().json.mockLlm === false ? 'configured' : 'mock' }} --output-dir {{ $('When Executed by Another Workflow').first().json.fixtureMode === false || $('When Executed by Another Workflow').first().json.mockLlm === false ? '/demo-output/runs/' + Number($execution.id) : '/demo-output' }}"},
       "id": "collect-reviews",
       "name": "Collect / Replay Reviews",
       "type": "n8n-nodes-base.executeCommand",
@@ -43,7 +43,7 @@
       "position": [-120, 0]
     },
     {
-      "parameters": {"command": "cd /opt/competitive-intelligence && python3 -m competitive_intelligence n8n-stage analyze-reviews --provider mock --output-dir /demo-output"},
+      "parameters": {"command": "=cd /opt/competitive-intelligence && python3 -m competitive_intelligence n8n-stage analyze-reviews --mode {{ $('When Executed by Another Workflow').first().json.fixtureMode === false ? 'live' : 'fixture' }} --provider {{ $('When Executed by Another Workflow').first().json.mockLlm === false ? 'configured' : 'mock' }} --output-dir {{ $('When Executed by Another Workflow').first().json.fixtureMode === false || $('When Executed by Another Workflow').first().json.mockLlm === false ? '/demo-output/runs/' + Number($execution.id) : '/demo-output' }}"},
       "id": "analyze-reviews",
       "name": "Analyze Recent Reviews with LLM",
       "type": "n8n-nodes-base.executeCommand",
@@ -51,7 +51,7 @@
       "position": [100, 0]
     },
     {
-      "parameters": {"command": "cd /opt/competitive-intelligence && python3 -m competitive_intelligence n8n-stage apply-business-rules --output-dir /demo-output"},
+      "parameters": {"command": "=cd /opt/competitive-intelligence && python3 -m competitive_intelligence n8n-stage apply-business-rules --mode {{ $('When Executed by Another Workflow').first().json.fixtureMode === false ? 'live' : 'fixture' }} --provider {{ $('When Executed by Another Workflow').first().json.mockLlm === false ? 'configured' : 'mock' }} --output-dir {{ $('When Executed by Another Workflow').first().json.fixtureMode === false || $('When Executed by Another Workflow').first().json.mockLlm === false ? '/demo-output/runs/' + Number($execution.id) : '/demo-output' }}"},
       "id": "apply-business-rules",
       "name": "Apply Business Rules",
       "type": "n8n-nodes-base.executeCommand",
@@ -59,7 +59,7 @@
       "position": [320, 0]
     },
     {
-      "parameters": {"command": "cd /opt/competitive-intelligence && python3 -m competitive_intelligence n8n-stage generate-recommendations --provider mock --output-dir /demo-output"},
+      "parameters": {"command": "=cd /opt/competitive-intelligence && python3 -m competitive_intelligence n8n-stage generate-recommendations --mode {{ $('When Executed by Another Workflow').first().json.fixtureMode === false ? 'live' : 'fixture' }} --provider {{ $('When Executed by Another Workflow').first().json.mockLlm === false ? 'configured' : 'mock' }} --output-dir {{ $('When Executed by Another Workflow').first().json.fixtureMode === false || $('When Executed by Another Workflow').first().json.mockLlm === false ? '/demo-output/runs/' + Number($execution.id) : '/demo-output' }}"},
       "id": "generate-recommendations",
       "name": "Generate AI Recommendations",
       "type": "n8n-nodes-base.executeCommand",
@@ -67,7 +67,7 @@
       "position": [540, 0]
     },
     {
-      "parameters": {"command": "cd /opt/competitive-intelligence && python3 -m competitive_intelligence n8n-stage assemble-bundle --provider mock --output-dir /demo-output"},
+      "parameters": {"command": "=cd /opt/competitive-intelligence && python3 -m competitive_intelligence n8n-stage assemble-bundle --mode {{ $('When Executed by Another Workflow').first().json.fixtureMode === false ? 'live' : 'fixture' }} --provider {{ $('When Executed by Another Workflow').first().json.mockLlm === false ? 'configured' : 'mock' }} --output-dir {{ $('When Executed by Another Workflow').first().json.fixtureMode === false || $('When Executed by Another Workflow').first().json.mockLlm === false ? '/demo-output/runs/' + Number($execution.id) : '/demo-output' }}"},
       "id": "assemble-bundle",
       "name": "Assemble Demo Bundle",
       "type": "n8n-nodes-base.executeCommand",
@@ -75,7 +75,7 @@
       "position": [760, 0]
     },
     {
-      "parameters": {"fileSelector": "/demo-output/demo_bundle.json", "options": {}},
+      "parameters": {"fileSelector": "={{ $('When Executed by Another Workflow').first().json.fixtureMode === false || $('When Executed by Another Workflow').first().json.mockLlm === false ? '/demo-output/runs/' + Number($execution.id) : '/demo-output' }}/demo_bundle.json", "options": {}},
       "id": "read-bundle",
       "name": "Read Demo Bundle",
       "type": "n8n-nodes-base.readWriteFile",

@@ -92,7 +92,7 @@ def build_parser() -> argparse.ArgumentParser:
     demo.add_argument("--mode", choices=("fixture", "live"), default="fixture")
     demo.add_argument("--provider", choices=("mock", "configured"), default="mock")
     demo.add_argument("--output-dir", type=Path, required=True)
-    demo.add_argument("--config", type=Path, default=Path("config/products.example.json"))
+    demo.add_argument("--config", type=Path)
     demo.add_argument("--fixtures", type=Path, default=Path("fixtures/product-pages/manifest.json"))
     demo.add_argument(
         "--review-fixtures", type=Path, default=Path("fixtures/reviews/manifest.json")
@@ -121,6 +121,7 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     n8n_stage.add_argument("--output-dir", type=Path, required=True)
+    n8n_stage.add_argument("--mode", choices=("fixture", "live"), default="fixture")
     n8n_stage.add_argument("--provider", choices=("mock", "configured"), default="mock")
     n8n_stage.add_argument("--sheet-url", default="")
     return parser
@@ -133,6 +134,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         result = run_n8n_stage(
             args.stage,
             args.output_dir,
+            mode=args.mode,
             provider=args.provider,
             sheet_url=args.sheet_url,
         )
