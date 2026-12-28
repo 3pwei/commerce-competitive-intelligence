@@ -39,7 +39,7 @@
           "value": "competitive-intelligence-processing-v1",
           "mode": "id"
         },
-        "workflowInputs": {"mappingMode": "defineBelow", "value": {}},
+        "workflowInputs": {"mappingMode": "autoMapInputData", "value": {}},
         "options": {"waitForSubWorkflow": true}
       },
       "id": "execute-intelligence-subworkflow",
@@ -50,7 +50,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const b=$json.data; const o=$('Select Demo Options').first().json; const required={stg_rows:['Item Number','Product Name','Vendor','Base Price','Final Price','Stock Status','Timestamp','SEQN'],ods_rows:['Item Number','Product Name','Vendor','Base Price','Final Price','Stock Status','Timestamp','SEQN'],tgt_rows:['Item Number','Product Name','Vendor','Base Price','Final Price','My price','Recent Stock','Current Stock','Timestamp'],comment_rows:['Product Name','Vendor','Pros1','Pros2','Pros3','Cons1','Cons2','Cons3','Summary'],overall_trend_rows:['Product Name','Vendor','Overall Trend','Observation'],recent_suggestion_rows:['Product Name','Vendor','Suggestion']}; if(!b.seqn||b.run_summary?.seqn!==b.seqn) throw new Error('Invalid bundle SEQN'); for(const [key,headers] of Object.entries(required)){if(!Array.isArray(b[key])) throw new Error(`Missing ${key}`); for(const row of b[key]) if(JSON.stringify(Object.keys(row))!==JSON.stringify(headers)) throw new Error(`Schema mismatch: ${key}`);} return [{json:{...b,options:o}}];"
+        "jsCode": "const b=$json.data; const o=$('Select Demo Options').first().json; if(b?.run_summary?.mode!==(o.fixtureMode?'fixture':'live')||b.run_summary.provider!==(o.mockLlm?'mock':'configured')) throw new Error('Source/provider mismatch'); if(!o.dryRun && o.sendEmail && !/^[^@ ,;]+@[^@ ,;]+[.][^@ ,;]+$/.test(o.recipient)) throw new Error('Enter one recipient'); if(!o.dryRun && o.writeSheets && !o.sheetUrl.startsWith('https://docs.google.com/spreadsheets/d/')) throw new Error('Missing Sheet URL'); const required={stg_rows:['Item Number','Product Name','Vendor','Base Price','Final Price','Stock Status','Timestamp','SEQN'],ods_rows:['Item Number','Product Name','Vendor','Base Price','Final Price','Stock Status','Timestamp','SEQN'],tgt_rows:['Item Number','Product Name','Vendor','Base Price','Final Price','My price','Recent Stock','Current Stock','Timestamp'],comment_rows:['Product Name','Vendor','Pros1','Pros2','Pros3','Cons1','Cons2','Cons3','Summary'],overall_trend_rows:['Product Name','Vendor','Overall Trend','Observation'],recent_suggestion_rows:['Product Name','Vendor','Suggestion']}; if(!b.seqn||b.run_summary?.seqn!==b.seqn) throw new Error('Invalid bundle SEQN'); for(const [key,headers] of Object.entries(required)){if(!Array.isArray(b[key])) throw new Error(`Missing ${key}`); for(const row of b[key]) if(JSON.stringify(Object.keys(row))!==JSON.stringify(headers)) throw new Error(`Schema mismatch: ${key}`);} return [{json:{...b,options:o}}];"
       },
       "id": "validate-bundle",
       "name": "Validate Output Bundle",
@@ -73,7 +73,7 @@
       "parameters": {
         "source": "database",
         "workflowId": {"__rl": true, "value": "competitive-intelligence-sheets-v1", "mode": "id"},
-        "workflowInputs": {"mappingMode": "defineBelow", "value": {}},
+        "workflowInputs": {"mappingMode": "autoMapInputData", "value": {}},
         "options": {"waitForSubWorkflow": true}
       },
       "id": "write-six-sheets-subworkflow",
@@ -115,7 +115,7 @@
       "position": [3860, -80]
     },
     {
-      "parameters": {"jsCode": "const b=$('Validate Output Bundle').first().json; return [{json:{status:'completed',executionId:$execution.id,dryRun:b.options.dryRun,seqn:b.seqn,sheetRows:b.run_summary.sheet_row_counts,eventCount:b.run_summary.detected_event_count,emailPreviewPath:'/demo-output/email_preview.html',emailPreview:b.email_content,emailSent:!b.options.dryRun&&b.options.sendEmail&&String(b.options.recipient||'').trim().length>0}}];"},
+      "parameters": {"jsCode": "const b=$('Validate Output Bundle').first().json; return [{json:{status:'completed',executionId:$execution.id,dryRun:b.options.dryRun,seqn:b.seqn,sheetRows:b.run_summary.sheet_row_counts,eventCount:b.run_summary.detected_event_count,mode:b.run_summary.mode,provider:b.run_summary.provider,emailPreviewPath:b.options.fixtureMode&&b.options.mockLlm?'/demo-output/email_preview.html':null,emailPreview:b.email_content,emailSent:!b.options.dryRun&&b.options.sendEmail&&String(b.options.recipient||'').trim().length>0}}];"},
       "id": "run-summary",
       "name": "Execution Summary",
       "type": "n8n-nodes-base.code",

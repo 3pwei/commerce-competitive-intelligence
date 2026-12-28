@@ -13,10 +13,12 @@ from competitive_intelligence.config import ProductConfig, load_product_catalog
 from competitive_intelligence.demo import (
     DemoBundle,
     DemoRunSummary,
+    Mode,
     build_email,
     validate_bundle,
     write_demo_bundle,
 )
+from competitive_intelligence.live import LIVE_CONFIG, collect_pages, live_reviews, parse_pages
 from competitive_intelligence.parsing import ProductObservation
 from competitive_intelligence.pipeline import run_pipeline, write_outputs
 from competitive_intelligence.recommendations import (
@@ -30,6 +32,7 @@ from competitive_intelligence.reviews import (
     FixtureReviewSource,
     MockLLMProvider,
     Review,
+    ReviewSource,
     run_review_analysis,
 )
 from competitive_intelligence.trends import (
@@ -66,7 +69,8 @@ def run_n8n_stage(
     output_dir: Path,
     *,
     provider: ProviderName = "mock",
-    product_config: Path = Path("config/products.example.json"),
+    mode: Mode = "fixture",
+    product_config: Path | None = None,
     product_fixtures: Path = Path("fixtures/product-pages/manifest.json"),
     review_fixtures: Path = Path("fixtures/reviews/manifest.json"),
     rules: Path = Path("config/business-rules.v1.json"),
@@ -82,14 +86,30 @@ def run_n8n_stage(
         "trend": stage_root / "trend",
         "recommendations": stage_root / "recommendations",
     }
-    catalog = load_product_catalog(product_config)
+    catalog = load_product_catalog(
+        product_config or (LIVE_CONFIG if mode == "live" else Path("config/products.example.json"))
+    )
+    if stage != "collect-product-pages":
+        summary = _load_object(paths["collection"] / "collection_summary.json")
+        if summary["mode"] != mode or summary["provider"] != provider:
+            raise ValueError("Stage options changed during execution")
 
     if stage == "collect-product-pages":
+        if mode == "live":
+            collect_pages(catalog, paths["collection"])
+            info: dict[str, object] = {
+                "mode": mode,
+                "provider": provider,
+                "page_count": sum(p.enabled for p in catalog.products) * 3,
+            }
+            _write_json(paths["collection"] / "collection_summary.json", info)
+            return info
         manifest = load_manifest(product_fixtures)
         destination = paths["collection"]
         destination.mkdir(parents=True, exist_ok=True)
-        payload = {
+        payload: dict[str, object] = {
             "mode": "fixture",
+            "provider": provider,
             "manifest": str(product_fixtures),
             "page_count": len(manifest.fixtures),
             "products": sorted({item.product_id for item in manifest.fixtures}),
@@ -100,7 +120,11 @@ def run_n8n_stage(
 
     if stage == "parse-retailer-html":
         _require(paths["collection"] / "collection_summary.json")
-        observations = replay(product_fixtures)
+        observations = (
+            replay(product_fixtures)
+            if mode == "fixture"
+            else parse_pages(catalog, paths["collection"])
+        )
         destination = paths["parsed"]
         destination.mkdir(parents=True, exist_ok=True)
         _write_json(
@@ -119,13 +143,21 @@ def run_n8n_stage(
         return pipeline_result.summary.model_dump(mode="json")
 
     if stage == "collect-reviews":
-        source = FixtureReviewSource(review_fixtures)
+        source: ReviewSource = (
+            FixtureReviewSource(review_fixtures)
+            if mode == "fixture"
+            else live_reviews(catalog, paths["collection"])
+        )
         reviews = [
             review
             for product in catalog.products
             if product.enabled
             for review in source.collect(product)
         ]
+        if mode == "live" and {r.product_id for r in reviews} != {
+            p.product_id for p in catalog.products if p.enabled
+        }:
+            raise ValueError("Missing live Amazon reviews; delivery stopped")
         paths["reviews"].mkdir(parents=True, exist_ok=True)
         _write_json(
             paths["reviews"] / "collected_reviews.json",
@@ -177,7 +209,7 @@ def run_n8n_stage(
         return recommendation_result.summary.model_dump(mode="json")
 
     if stage == "assemble-bundle":
-        bundle = _assemble_bundle(output_dir, paths, provider, sheet_url)
+        bundle = _assemble_bundle(mode, paths, provider, sheet_url)
         path = write_demo_bundle(bundle, output_dir)
         return {"seqn": bundle.seqn, "bundle": str(path)}
 
@@ -185,12 +217,11 @@ def run_n8n_stage(
 
 
 def _assemble_bundle(
-    output_dir: Path,
+    mode: Mode,
     paths: dict[str, Path],
     provider: ProviderName,
     sheet_url: str,
 ) -> DemoBundle:
-    del output_dir
     pipeline_summary = _load_object(paths["price"] / "run_summary.json")
     recommendation_summary = _load_object(paths["recommendations"] / "recommendation_summary.json")
     raw_recommendations = recommendation_summary.get("recommendations", [])
@@ -228,7 +259,7 @@ def _assemble_bundle(
         detected_events=events,
         run_summary=DemoRunSummary(
             seqn=seqn,
-            mode="fixture",
+            mode=mode,
             provider=provider,
             generated_at=generated_at,
             sheet_row_counts={name: len(rows) for name, rows in sheet_rows.items()},
@@ -247,6 +278,7 @@ def _assemble_bundle(
             sheet_url,
         ),
     )
+    bundle.email_content.subject = f"[{mode}/{provider}] {bundle.email_content.subject}"
     validate_bundle(bundle)
     return bundle
 

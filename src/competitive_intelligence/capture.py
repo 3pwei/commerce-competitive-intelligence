@@ -83,7 +83,20 @@ def sanitize_html(html: str) -> str:
             continue
         node.decompose()
     for node in soup.find_all(True):
-        allowed = {"id", "class", "itemprop", "content", "property", "name", "aria-label"}
+        allowed = {
+            "data-hook",
+            "data-testid",
+            "id",
+            "class",
+            "itemprop",
+            "content",
+            "property",
+            "name",
+            "aria-label",
+        }
+        if node.name == "script":
+            node.attrs = {"type": "application/ld+json"}
+            continue
         node.attrs = {key: value for key, value in node.attrs.items() if key in allowed}
     return str(soup)
 

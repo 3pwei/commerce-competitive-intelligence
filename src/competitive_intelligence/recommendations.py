@@ -196,6 +196,9 @@ def build_recommendation_prompt(context: RecommendationContext) -> str:
         "evidence. Use only supplied event IDs, facts, severity, prices, stock states, and review "
         "issues. Do not execute actions. If evidence is insufficient, choose 'no immediate action' "
         "and state the limitation.\n"
+        f"Priority must be {_expected_priority(context.events).value}. Cite relevant event IDs. "
+        "Omit provider, model, prompt_version, generated_at, seqn and vendor (set locally). "
+        f"JSON schema: {json.dumps(StructuredRecommendation.model_json_schema())}\n"
         f"<RECOMMENDATION_CONTEXT>\n{payload}\n</RECOMMENDATION_CONTEXT>"
     )
 

@@ -1,0 +1,217 @@
+{
+  "id": "competitive-live-prices-v1",
+  "name": "Live Prices — Manual Gmail Demo",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dryRun",
+              "name": "dryRun",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "sendEmail",
+              "name": "sendEmail",
+              "type": "boolean",
+              "value": false
+            },
+            {
+              "id": "recipient",
+              "name": "recipient",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "demo-options",
+      "name": "Select Demo Options",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        245,
+        0
+      ]
+    },
+    {
+      "name": "Fetch Live Prices",
+      "type": "n8n-nodes-base.executeCommand",
+      "parameters": {
+        "command": "cd /opt/competitive-intelligence && python3 -m competitive_intelligence.price_alert"
+      },
+      "typeVersion": 1,
+      "id": "fetch-live",
+      "position": [
+        490,
+        0
+      ]
+    },
+    {
+      "name": "Review Price Report",
+      "type": "n8n-nodes-base.code",
+      "parameters": {
+        "jsCode": "const report=JSON.parse($json.stdout);\nconst options=$('Select Demo Options').first().json;\nif(report.mode!=='live-prices'||report.prices.length<2) throw new Error('Insufficient prices');\nconst maySendEmail=options.dryRun===false && options.sendEmail===true;\nif(maySendEmail && !/^[^@,;\\s]+@[^@,;\\s]+[.][^@,;\\s]+$/.test(options.recipient)) throw new Error('Enter one recipient');\nreturn [{json:{...report,options,maySendEmail}}];"
+      },
+      "typeVersion": 2,
+      "id": "preview-live",
+      "position": [
+        735,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.maySendEmail }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "email-gate",
+      "name": "Email Enabled and Recipient Present",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        980,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.options.recipient }}",
+        "subject": "={{ $json.email_content.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.email_content.html }}",
+        "options": {}
+      },
+      "id": "send-email",
+      "name": "Optional Gmail Send",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1225,
+        -125
+      ]
+    },
+    {
+      "name": "Price Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "summary-live",
+      "parameters": {
+        "jsCode": "const report=$('Review Price Report').first().json;\nreturn [{json:{...report,emailSent:report.maySendEmail && !!$json.id}}];"
+      },
+      "position": [
+        1470,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Select Demo Options",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Demo Options": {
+      "main": [
+        [
+          {
+            "node": "Fetch Live Prices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Live Prices": {
+      "main": [
+        [
+          {
+            "node": "Review Price Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review Price Report": {
+      "main": [
+        [
+          {
+            "node": "Email Enabled and Recipient Present",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Enabled and Recipient Present": {
+      "main": [
+        [
+          {
+            "node": "Optional Gmail Send",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Price Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Optional Gmail Send": {
+      "main": [
+        [
+          {
+            "node": "Price Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

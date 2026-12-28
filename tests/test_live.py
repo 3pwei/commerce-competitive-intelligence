@@ -1,0 +1,127 @@
+"""Offline live-path tests. No credentials or network."""
+
+import json
+from io import BytesIO
+from pathlib import Path
+
+import pytest
+
+from competitive_intelligence import live, reviews
+from competitive_intelligence.config import load_product_catalog
+from competitive_intelligence.demo import run_demo
+from competitive_intelligence.fetching import FetchMethod, FetchRequest, FetchResult
+from competitive_intelligence.staged_demo import run_n8n_stage
+
+CARD = """
+<div data-hook="review" id="card-one">
+<span data-hook="review-star-rating">5.0 out of 5 stars</span>
+<span data-hook="review-date">May 1, 2026</span>
+<span data-hook="review-body">Synthetic review for the live test.</span>
+</div>
+"""
+PAGE = """
+<script type="application/ld+json">
+{"@type":"Product","name":"Sony WH-1000XM5 Black",
+"offers":{"price":"275.99","availability":"https://schema.org/InStock"}}
+</script>
+"""
+
+
+class Shop:
+    def __init__(
+        self, card: str = "".join(CARD.replace("card-one", f"card-one-{i}") for i in range(5))
+    ) -> None:
+        self.card = card
+        self.calls: list[str] = []
+
+    def fetch(self, request: FetchRequest) -> FetchResult:
+        self.calls.append(request.url)
+        return FetchResult(
+            request.url,
+            request.url,
+            200,
+            PAGE + (self.card if "amazon.com" in request.url else ""),
+            FetchMethod.DIRECT_HTTP,
+        )
+
+
+def test_staged_live(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    shop = Shop()
+    monkeypatch.setattr(live, "DirectHttpFetcher", lambda: shop)
+    graph = json.loads(Path("n8n/workflows/competitive-intelligence-processing.json").read_text())
+    for node in graph["nodes"]:
+        command = node["parameters"].get("command")
+        if not command:
+            continue
+        assert "fixtureMode === false" in command and "mockLlm === false" in command
+        assert "Number($execution.id)" in command
+        stage = command.split(" n8n-stage ")[1].split()[0]
+        run_n8n_stage(stage, tmp_path, mode="live")
+    assert len(set(shop.calls)) == len(shop.calls) == 3
+    data = json.loads((tmp_path / "demo_bundle.json").read_text())
+    assert data["run_summary"]["mode"] == "live"
+    assert data["email_content"]["subject"].startswith("[live/mock]")
+    assert len(data["tgt_rows"]) == 3 and data["comment_rows"]
+    assert all(float(row["Final Price"]) == 275.99 for row in data["tgt_rows"])
+    assert "card-one" in (tmp_path / "stages/reviews/collected_reviews.json").read_text()
+    with pytest.raises(ValueError, match="options changed"):
+        run_n8n_stage("assemble-bundle", tmp_path, mode="fixture")
+
+
+def test_no_review_fallback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(live, "DirectHttpFetcher", lambda: Shop(""))
+    run_n8n_stage("collect-product-pages", tmp_path, mode="live")
+    with pytest.raises(ValueError, match="Missing live"):
+        run_n8n_stage("collect-reviews", tmp_path, mode="live")
+    assert not (tmp_path / "demo_bundle.json").exists()
+
+
+def test_direct_demo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(live, "DirectHttpFetcher", Shop)
+    bundle = run_demo(mode="live", live_output=tmp_path)
+    assert bundle.run_summary.mode == "live" and len(bundle.stg_rows) == 3
+    with pytest.raises(ValueError, match="direct HTTPS"):
+        live.pages(load_product_catalog(Path("config/products.example.json")), tmp_path)
+
+
+def test_chat_adapter(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Response(BytesIO):
+        headers: dict[str, str] = {}
+
+    def respond(request, timeout):
+        assert json.loads(request.data)["messages"][0]["content"] == "hello"
+        return Response(b'{"choices":[{"message":{"content":"{}"}}]}')
+
+    monkeypatch.setenv("LLM_PROVIDER", "chat-completions")
+    monkeypatch.setenv("LLM_API_URL", "https://example.invalid/chat/completions")
+    monkeypatch.setenv("LLM_API_KEY", "offline-test")
+    monkeypatch.setattr(reviews, "urlopen", respond)
+    assert reviews.ConfiguredLLMProvider().complete("hello") == "{}"
+
+
+def test_live_prices_partial_and_unavailable() -> None:
+    from competitive_intelligence.fetching import FetchError
+    from competitive_intelligence.price_alert import price_report
+
+    class Partial(Shop):
+        def fetch(self, request: FetchRequest) -> FetchResult:
+            if "amazon.com" in request.url:
+                raise FetchError("HTTP status 503")
+            return super().fetch(request)
+
+    result = price_report(Partial())
+    assert len(result["prices"]) == 2
+    assert "503" in result["email_content"]["html"]
+
+    class WrongModel(Shop):
+        def fetch(self, request: FetchRequest) -> FetchResult:
+            return FetchResult(
+                request.url,
+                request.url,
+                200,
+                PAGE.replace("Black", "Silver"),
+                FetchMethod.DIRECT_HTTP,
+            )
+
+    with pytest.raises(ValueError, match="two verified"):
+        price_report(WrongModel())
