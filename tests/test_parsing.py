@@ -126,3 +126,20 @@ def test_fetch_request_rejects_unbounded_settings() -> None:
         FetchRequest("file:///tmp/page.html")
     with pytest.raises(ValueError):
         FetchRequest("https://example.com", headers={"Cookie": "secret=value"})
+
+
+@pytest.mark.parametrize("wrapper", ["noscript", "iframe"])
+def test_nested_removed_tags_preserve_product_json(wrapper: str) -> None:
+    html = (
+        f"<{wrapper}><style>.ad{{}}</style><script>ignore()</script></{wrapper}>"
+        '<script type="application/ld+json">'
+        '{"@type":"Product","name":"Headphones","offers":{"price":"249.99",'
+        '"availability":"https://schema.org/InStock"}}</script>'
+    )
+    item = BestBuyParser().parse(
+        result("https://www.bestbuy.com/product/demo", html),
+        product_id="demo",
+        observed_at=NOW,
+    )
+    assert item.final_price == Decimal("249.99")
+    assert item.stock_status is ObservationStockStatus.IN_STOCK

@@ -176,7 +176,8 @@ class BaseRetailerParser:
         if host not in self.allowed_hosts:
             raise UnsupportedRetailerError(f"{self.vendor.value} parser rejects host: {host}")
         soup = BeautifulSoup(result.html, "html.parser")
-        for unsafe in soup(["script", "style", "noscript", "iframe"]):
+        # Remove children first: decompose() clears all descendant attributes.
+        for unsafe in reversed(soup(["script", "style", "noscript", "iframe"])):
             if unsafe.get("type") != "application/ld+json":
                 unsafe.decompose()
 
